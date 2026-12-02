@@ -25,6 +25,8 @@ for (const r of rooms) for (const e of r.esps) {
   e.sn ||= "CS" + Math.random().toString(16).slice(2, 8).toUpperCase();
   e.model ||= "Cảm biến CSI S1";
   e.wifi ||= HUB.wifi;
+  // shortcut: % pin giả lập cho thiết bị cũ; khi bộ trung tâm gửi % pin thật thì bỏ dòng này
+  e.battery ??= e.reason === "battery" ? 0 : 40 + Math.floor(Math.random() * 60);
 }
 save(); // lưu lại để số seri không đổi mỗi lần tải trang
 function load(key, fallback) {
@@ -74,6 +76,11 @@ const makeId = (name) =>
 // Sắp xếp theo tên, hiểu số: "Cảm biến 2" đứng trước "Cảm biến 10"
 const byName = (x, y) => x.name.localeCompare(y.name, "vi", { numeric: true });
 const onlineCount = (r) => r.esps.filter((e) => e.online).length;
+// Pin yếu: thiết bị còn chạy nhưng pin <= BATTERY_LOW (thiết bị hết pin hẳn đã tính là lỗi)
+const lowBattery = (e) => e.online && e.battery != null && e.battery <= BATTERY_LOW;
+const lowCount = (r) => r.esps.filter(lowBattery).length;
+// Biểu tượng cục pin, phần ruột dài theo %
+const battIcon = (pct) => svg(`<rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 11v2"/><rect x="4" y="9" width="${(14 * Math.max(0, Math.min(100, pct)) / 100).toFixed(1)}" height="6" rx="1" fill="currentColor" stroke="none"/>`, 18);
 const roomName = (id) => rooms.find((r) => r.id === id)?.name || "Phòng đã xoá";
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -139,10 +146,11 @@ function renderHome() {
   const on = rooms.reduce((n, r) => n + onlineCount(r), 0);
   const last = sensorEvents()[0];
   const issues = rooms.reduce((n, r) => n + r.esps.length - onlineCount(r), 0);
+  const low = rooms.reduce((n, r) => n + lowCount(r), 0);
   $app.innerHTML = `
     <section class="status-hero">
       <p class="sh-big ${busy ? "on" : ""}">${busy ? `${busy} phòng đang có người` : "Không có ai trong nhà"}</p>
-      <p class="sh-sub">${rooms.length} phòng, ${on}/${total} thiết bị hoạt động${issues ? `, <span class="warn">${issues} thiết bị cần xử lý</span>` : ""}</p>
+      <p class="sh-sub">${rooms.length} phòng, ${on}/${total} thiết bị hoạt động${issues ? `, <span class="warn">${issues} thiết bị cần xử lý</span>` : ""}${low ? `, <span class="warn">${low} thiết bị pin yếu</span>` : ""}</p>
     </section>
 
     ${last ? `<button class="event-row" id="ev-all">
@@ -182,6 +190,7 @@ function roomCard(r) {
       <span class="s-icons">
         ${empty ? "" : `<span class="chip">${I.wifi} ${r.esps.length} thiết bị</span>`}
         ${bad ? `<span class="chip warn">${bad} lỗi</span>` : ""}
+        ${lowCount(r) ? `<span class="chip warn">${battIcon(BATTERY_LOW)} ${lowCount(r)} pin yếu</span>` : ""}
         ${r.training ? `<span class="chip">Đang train</span>` : ""}
       </span>
       ${empty ? `<span class="s-empty">Thêm thiết bị để bắt đầu theo dõi phòng này</span>`
@@ -244,6 +253,7 @@ function renderRoom(room) {
       </div>
     </article>
     ${room.esps.length - onlineCount(room) ? `<p class="banner">${room.esps.length - onlineCount(room)} thiết bị cần xử lý, xem bên dưới.</p>` : ""}
+    ${lowCount(room) ? `<p class="banner">${lowCount(room)} thiết bị pin yếu. Pin yếu làm kết quả đo kém chính xác, nên sạc sớm.</p>` : ""}
 
     <h2 class="group-title">Thiết bị trong phòng</h2>
     ${room.esps.length ? `<ul class="list">${[...room.esps].sort(byName).map((e) => `
@@ -252,6 +262,7 @@ function renderRoom(room) {
         <div class="info">
           <div class="name">${esc(e.name)}</div>
           <div class="status ${e.online ? "on" : e.reason === "battery" ? "bad" : ""}">${e.online ? "Đang hoạt động" : e.reason === "battery" ? "Hết pin, cần sạc hoặc thay pin" : "Mất kết nối"}</div>
+          ${e.battery != null ? `<div class="batt ${lowBattery(e) ? "low" : ""}">${battIcon(e.battery)} Pin ${e.battery}%${lowBattery(e) ? ", nên sạc sớm" : ""}</div>` : ""}
           <div class="meta">SN ${esc(e.sn)}, WiFi ${esc(e.wifi)}</div>
           ${!e.online && e.reason !== "battery" ? `<button class="btn-reconnect" data-id="${e.id}">Kết nối lại</button>` : ""}
         </div>
@@ -537,7 +548,7 @@ async function stepConnect(password) {
     li.className = "done"; li.querySelector(".mark").textContent = "✓";
   }
   const room = rooms.find((r) => r.id === draft.roomId);
-  room.esps.push({ id: makeId(draft.name), name: draft.name, sn: draft.sn, model: draft.model, wifi: draft.wifi, online: true });
+  room.esps.push({ id: makeId(draft.name), name: draft.name, sn: draft.sn, model: draft.model, wifi: draft.wifi, online: true, battery: 100 }); // shortcut: % pin giả lập, có backend thì lấy từ thiết bị
   logEvent(room.id, `Đã thêm ${draft.name}`);
   document.getElementById("cx-result").innerHTML = `
     <div class="result"><span class="big-check">✓</span><h2 class="step-title">Thêm thành công</h2>
@@ -557,9 +568,38 @@ const stamp = () => {
 };
 const trainTimers = {}; // mỗi phòng 1 bộ đếm, chạy tiếp cả khi rời màn hình
 
+/* Thu dữ liệu trước khi train: mỗi trạng thái thu 1 lần, đủ hết mới được train.
+   Muốn thêm trạng thái (vd "Có người đi lại") thì thêm vào mảng này. */
+const STATES = ["Không có người", "Có người"];
+const MIN_SEC = 120; // người dùng phải giữ yên trạng thái ít nhất 2 phút
+
+function startCollect(room, state, sec) {
+  room.collecting = { state, sec, startTs: Date.now() };
+  save(); tickCollect(room);
+}
+// Giả lập: chỉ đếm ngược. Sau này thay bằng lệnh cho Pi ghi CSI kèm nhãn trạng thái.
+function tickCollect(room) {
+  clearInterval(trainTimers[room.id]);
+  trainTimers[room.id] = setInterval(() => {
+    const c = room.collecting;
+    if (!c) return clearInterval(trainTimers[room.id]);
+    if (Date.now() - c.startTs >= c.sec * 1000) {
+      clearInterval(trainTimers[room.id]);
+      (room.samples ||= {})[c.state] = { sec: c.sec, at: stamp() };
+      room.collecting = null; save();
+    }
+    if (location.hash === `#/room/${room.id}/train`) renderTrain(room);
+  }, 1000);
+}
+function stopCollect(room) {
+  clearInterval(trainTimers[room.id]);
+  room.collecting = null; save();
+}
+
 function startTrain(room) {
   room.training = true; room.progress = 0; room.lastResult = null;
   room.trainStart = stamp(); room.trainStartTs = Date.now();
+  room.trainData = room.samples; room.samples = {}; // dữ liệu đã đẩy lên train, lần sau thu mới
   tickTrain(room);
 }
 // Giả lập: mỗi giây +5%. Sau này thay bằng gọi API train thật trên Pi.
@@ -577,40 +617,87 @@ function tickTrain(room) {
 function finishTrain(room, ok) {
   clearInterval(trainTimers[room.id]);
   room.training = false;
-  const note = ok ? `${onlineCount(room)} thiết bị đã lấy dữ liệu` : "Không có thiết bị nào hoạt động";
+  const note = ok ? `${onlineCount(room)} thiết bị, dữ liệu: ${Object.keys(room.trainData || {}).join(", ") || "không rõ"}` : "Không có thiết bị nào hoạt động";
   room.lastResult = { ok, note };
   (room.trainLog ||= []).unshift({ start: room.trainStart, end: stamp(), startTs: room.trainStartTs, endTs: Date.now(), ok, note });
   save();
 }
 
+const mmss = (sec) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
+
 function renderTrain(room) {
   topSub(`Train ${room.name}`, `#/room/${room.id}`);
-  const on = room.training, progress = room.progress || 0, res = room.lastResult;
+  const on = room.training, progress = room.progress || 0, res = room.lastResult, col = room.collecting;
   const C = 2 * Math.PI * 80;
-  const canStart = onlineCount(room) > 0;
+  const hasDevice = onlineCount(room) > 0;
+  const samples = room.samples || {};
+  const done = STATES.filter((st) => samples[st]).length;
+  const canTrain = hasDevice && done === STATES.length;
   const log = room.trainLog || [];
-  $app.innerHTML = `
-    ${on ? `
-    <section class="train">
-      <div class="ring">
-        <svg viewBox="0 0 180 180" aria-hidden="true"><circle class="track" cx="90" cy="90" r="80"/><circle class="bar" cx="90" cy="90" r="80" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - progress / 100)}"/></svg>
-        <div class="pct">${progress}%</div>
-      </div>
+  const ring = (pct, label) => `<div class="ring">
+        <svg viewBox="0 0 180 180" aria-hidden="true"><circle class="track" cx="90" cy="90" r="80"/><circle class="bar" cx="90" cy="90" r="80" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct / 100)}"/></svg>
+        <div class="pct">${label}</div>
+      </div>`;
+  let main;
+  if (on) {
+    main = `<section class="train">
+      ${ring(progress, progress + "%")}
       <p class="big on">Đang train</p>
-      <p class="sub">${onlineCount(room)} thiết bị đang lấy dữ liệu sóng trong phòng. Bắt đầu lúc ${esc(room.trainStart)}.</p>
-    </section>` : `
-    ${res ? `<section class="result ${res.ok ? "" : "fail"}">
+      <p class="sub">${onlineCount(room)} thiết bị. Bắt đầu lúc ${esc(room.trainStart)}.</p>
+    </section>`;
+  } else if (col) {
+    const left = Math.max(0, col.sec - Math.floor((Date.now() - col.startTs) / 1000));
+    main = `<section class="train">
+      ${ring(100 * (1 - left / col.sec), mmss(left))}
+      <p class="big on">Đang thu: ${esc(col.state)}</p>
+      <div class="guide" role="note">
+        <strong>Giữ yên trạng thái "${esc(col.state)}" trong suốt thời gian thu</strong>
+        <span>Ít nhất 2 phút. ${col.state === STATES[0] ? "Mọi người ra khỏi phòng, đóng cửa lại." : "Ở trong phòng như bình thường, đừng ra ngoài."} Không di chuyển thiết bị.</span>
+      </div>
+      <button class="ghost wide" id="stop-col">Dừng thu</button>
+    </section>`;
+  } else {
+    main = `${res ? `<section class="result ${res.ok ? "" : "fail"}">
       <span class="big-check">${res.ok ? "✓" : "!"}</span>
       <h2 class="step-title">${res.ok ? "Train thành công" : "Train không thành công"}</h2>
       <p>${esc(res.note)}</p>
     </section>` : ""}
-    <button class="solid wide" id="start" ${canStart ? "" : "disabled"}>Bắt đầu train</button>
-    ${canStart ? "" : `<p class="step-sub">Cần ít nhất 1 thiết bị đang hoạt động trong phòng.</p>`}`}
-
+    <section class="panel collect">
+      <div class="collect-head">
+        <h2 class="collect-title">Bước 1: Thu dữ liệu</h2>
+        <span class="count">${done}/${STATES.length}</span>
+      </div>
+      <p class="step-sub">Chọn trạng thái của phòng rồi bấm Thu. Trong lúc thu phải giữ yên trạng thái đó ít nhất 2 phút.</p>
+      <div class="field">
+        <label for="col-sec">Thời gian thu mỗi trạng thái (giây)</label>
+        <input id="col-sec" type="number" inputmode="numeric" min="${MIN_SEC}" step="10" value="${room.collectSec || MIN_SEC}">
+        <span class="err" id="col-err" role="alert"></span>
+      </div>
+      <ul class="states">
+        ${STATES.map((st, i) => `<li>
+          <div><strong>${esc(st)}</strong>
+            <small>${samples[st] ? `Đã thu ${mmss(samples[st].sec)}, lúc ${esc(samples[st].at)}` : "Chưa thu"}</small></div>
+          <button class="${samples[st] ? "ghost" : "solid"} btn-col" data-i="${i}" ${hasDevice ? "" : "disabled"}>${samples[st] ? "Thu lại" : "Thu dữ liệu"}</button>
+        </li>`).join("")}
+      </ul>
+    </section>
+    <h2 class="group-title">Bước 2: Train</h2>
+    <button class="solid wide" id="start" ${canTrain ? "" : "disabled"}>Train</button>
+    <p class="step-sub">${!hasDevice ? "Cần ít nhất 1 thiết bị đang hoạt động trong phòng." : canTrain ? "Đã đủ dữ liệu, có thể train." : "Thu đủ dữ liệu cho tất cả trạng thái để train."}</p>`;
+  }
+  $app.innerHTML = `${main}
     <h2 class="group-title">Lịch sử train</h2>
     ${trainStack(log)}
   `;
   document.getElementById("start")?.addEventListener("click", () => { startTrain(room); renderTrain(room); });
+  document.getElementById("stop-col")?.addEventListener("click", () => { stopCollect(room); renderTrain(room); });
+  $app.querySelectorAll(".btn-col").forEach((b) => b.onclick = () => {
+    const input = document.getElementById("col-sec");
+    const sec = Math.round(Number(input.value));
+    if (!(sec >= MIN_SEC)) { input.value = MIN_SEC; input.focus(); document.getElementById("col-err").textContent = `Ít nhất ${MIN_SEC} giây (2 phút).`; return; }
+    room.collectSec = sec;
+    startCollect(room, STATES[b.dataset.i], sec); renderTrain(room);
+  });
 }
 
 /* ---------- Thêm phòng, menu nút + ---------- */
@@ -660,4 +747,5 @@ console.assert(parseCode("abc") === null, "parseCode sai mã");
 
 // Phòng đang train dở khi tải lại trang -> chạy tiếp
 rooms.filter((r) => r.training).forEach(tickTrain);
+rooms.filter((r) => r.collecting && !r.training).forEach(tickCollect);
 router();
