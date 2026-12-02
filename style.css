@@ -151,6 +151,8 @@ main { max-width: 600px; margin: 0 auto; padding: 4px 16px calc(32px + env(safe-
 .status { font-size: .86rem; font-weight: 700; color: var(--muted); }
 .status.on { color: var(--action); }
 .status.bad { color: var(--danger); }
+.batt { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: .84rem; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
+.batt.low { color: #ffb4a8; }
 .btn-reconnect {
   margin-top: 8px; padding: 6px 14px; border-radius: 99px;
   border: 1.5px solid var(--action); background: none; color: var(--action); font-size: .85rem; font-weight: 700;
@@ -341,6 +343,7 @@ main > *, .room-grid > * { min-width: 0; }
 .screen .s-head { right: 18px; }
 .screen .s-head .s-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .screen:has(.s-icons .chip) .s-head { right: 190px; }
+.screen .s-icons { max-width: 176px; flex-wrap: wrap; justify-content: flex-end; row-gap: 6px; }
 .icon-btn { width: 44px; height: 44px; }
 .btn-reconnect { min-height: 44px; padding: 8px 16px; }
 
@@ -380,3 +383,18 @@ main > *, .room-grid > * { min-width: 0; }
 .timeline li.done { color: var(--ink); } .timeline li.done::before { background: var(--action); }
 .timeline li.fail { color: var(--ink); } .timeline li.fail::before { background: var(--danger); }
 .timeline time { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* ---------- Train: bước thu dữ liệu ---------- */
+.collect { display: grid; gap: 14px; padding: 18px 16px; }
+.collect .step-sub { padding: 0; }
+.collect-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.collect-title { font: 700 1rem/1.3 var(--f-display); }
+.collect-head .count { padding: 4px 10px; border-radius: 99px; background: var(--card-2); color: var(--muted); font-weight: 700; font-size: .85rem; }
+.states { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
+.states li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 12px 12px 14px; border-radius: var(--r-md, 14px); background: var(--card-2); }
+.states li > div { display: grid; gap: 2px; min-width: 0; }
+.states small { color: var(--muted); font-size: .82rem; }
+.states button { flex: none; min-height: 44px; padding: 10px 14px; }
+.guide { display: grid; gap: 4px; margin: 6px 0 4px; padding: 12px 14px; border-radius: var(--r-md, 14px); background: rgba(255,138,31,.12); border: 1px solid rgba(255,138,31,.35); text-align: left; }
+.guide strong { color: var(--presence); }
+.guide span { color: var(--muted); font-size: .9rem; }
