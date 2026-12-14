@@ -588,7 +588,7 @@ const trainTimers = {}; // mỗi phòng 1 bộ đếm, chạy tiếp cả khi r�
 /* Thu dữ liệu trước khi train: mỗi trạng thái thu 1 lần, đủ hết mới được train.
    Muốn thêm trạng thái (vd "Có người đi lại") thì thêm vào mảng này. */
 const STATES = ["Không có người", "Có người"];
-const MIN_SEC = 1; // thu cố định 30 giây mỗi trạng thái, người dùng phải giữ yên trong lúc thu
+const MIN_SEC = 30; // thu cố định 30 giây mỗi trạng thái, người dùng phải giữ yên trong lúc thu
 
 function startCollect(room, state, sec) {
   room.collecting = { state, sec, startTs: Date.now() };
@@ -623,7 +623,7 @@ function startTrain(room) {
 function tickTrain(room) {
   clearInterval(trainTimers[room.id]);
   trainTimers[room.id] = setInterval(() => {
-    room.progress = Math.min(100, (room.progress || 0) + 100);
+    room.progress = Math.min(100, (room.progress || 0) + 10);
     // shortcut: giả lập thất bại khi giữa chừng không còn thiết bị nào hoạt động
     const ok = onlineCount(room) > 0;
     if (room.progress >= 100 || !ok) finishTrain(room, ok);
