@@ -60,6 +60,8 @@ h1, h2, h3, p { margin: 0; }
 .home-name { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home-name { min-height: 44px; }
 .home-name svg { flex: none; color: var(--muted); }
+.home-name svg { opacity: 0; transition: opacity .15s; }
+.home-name:hover svg, .home-name:focus-visible svg { opacity: 1; }
 .icon-btn.danger { color: var(--danger); }
 .icon-btn:active { background: var(--card-2); }
 .icon-btn .pip { position: absolute; top: 9px; right: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
