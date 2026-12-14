@@ -616,7 +616,7 @@ function stopCollect(room) {
 function startTrain(room) {
   room.training = true; room.progress = 0; room.lastResult = null;
   room.trainStart = stamp(); room.trainStartTs = Date.now();
-  room.trainData = room.samples; room.samples = {}; // dữ liệu đã đẩy lên train, lần sau thu mới
+  room.trainData = { ...room.samples }; // giữ nguyên room.samples: thu 1 lần dùng mãi, chỉ thu lại khi người dùng đồng ý
   tickTrain(room);
 }
 // Giả lập: mỗi giây +5%. Sau này thay bằng gọi API train thật trên Pi.
