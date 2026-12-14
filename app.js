@@ -155,7 +155,6 @@ function renderHome() {
   const busy = rooms.filter((r) => r.occupied).length;
   const total = rooms.reduce((n, r) => n + r.esps.length, 0);
   const on = rooms.reduce((n, r) => n + onlineCount(r), 0);
-  const last = sensorEvents()[0];
   const issues = rooms.reduce((n, r) => n + r.esps.length - onlineCount(r), 0);
   const low = rooms.reduce((n, r) => n + lowCount(r), 0);
   $app.innerHTML = `
@@ -164,16 +163,9 @@ function renderHome() {
       <p class="sh-sub">${rooms.length} phòng, ${on}/${total} thiết bị hoạt động${issues ? `, <span class="warn">${issues} thiết bị cần xử lý</span>` : ""}${low ? `, <span class="warn">${low} thiết bị pin yếu</span>` : ""}</p>
     </section>
 
-    ${last ? `<button class="event-row" id="ev-all">
-      <span class="er-icon">${I.bell}</span>
-      <span class="er-text"><b class="${/có người/i.test(last.text) ? "hot" : ""}">${esc(last.text)}</b><small>${esc(roomName(last.room))}, ${esc(when(last).toLowerCase())}</small></span>
-      <span class="er-more">Tất cả ${I.chev}</span>
-    </button>` : ""}
-
     <div class="room-grid">${rooms.map(roomCard).join("")}</div>
     <button class="add" id="add-room">${I.plus} Thêm phòng</button>
   `;
-  document.getElementById("ev-all")?.addEventListener("click", () => go("#/events"));
   document.getElementById("add-room").onclick = addRoom;
   $app.querySelectorAll("[data-go]").forEach((b) => b.onclick = () => go(b.dataset.go));
 }
