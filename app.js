@@ -10,6 +10,7 @@
 
 const STORAGE_KEY = "csi-web-rooms";
 const EVENTS_KEY = "csi-web-events";
+const HOME_KEY = "csi-web-home-name"; // tên nhà do người dùng tự đặt
 
 // Lấy dữ liệu: ưu tiên bản đã lưu, không có thì dùng dữ liệu mẫu trong data.js
 let rooms = load(STORAGE_KEY, MOCK_ROOMS);
@@ -33,6 +34,7 @@ function load(key, fallback) {
   try { return JSON.parse(localStorage.getItem(key)) || structuredClone(fallback); }
   catch { return structuredClone(fallback); }
 }
+let homeName = (() => { try { return localStorage.getItem(HOME_KEY) || "Nhà của tôi"; } catch { return "Nhà của tôi"; } })();
 function save() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(rooms));
@@ -90,6 +92,8 @@ const I = {
   back: svg('<path d="M15 5l-7 7 7 7"/>'),
   chev: svg('<path d="M9 5l7 7-7 7"/>', 20),
   bell: svg('<path d="M6 8a6 6 0 1 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10 20a2 2 0 0 0 4 0"/>'),
+  pencil: svg('<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', 20),
+  trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>', 20),
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
   home: svg('<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'),
   x: svg('<path d="M6 6l12 12M18 6L6 18"/>', 18),
@@ -113,14 +117,20 @@ function wave(on, w = 72, h = 28, step = 20) {
 function topHome() {
   $top.innerHTML = `
     <span class="home-badge">${I.home}</span>
-    <h1>Nhà của tôi</h1>
+    <h1><button class="home-name" id="t-name" aria-label="Đổi tên nhà">${esc(homeName)} ${I.pencil}</button></h1>
     <button class="icon-btn" id="t-bell" aria-label="Sự kiện">${I.bell}${events.length ? '<span class="pip"></span>' : ""}</button>
     <button class="icon-btn" id="t-plus" aria-label="Thêm thiết bị hoặc phòng">${I.plus}</button>`;
+  document.getElementById("t-name").onclick = () =>
+    ask("Đổi tên nhà", "Tên nhà", (name) => {
+      homeName = name;
+      try { localStorage.setItem(HOME_KEY, name); } catch {}
+      topHome();
+    }, homeName, "Lưu");
   document.getElementById("t-bell").onclick = () => go("#/events");
   document.getElementById("t-plus").onclick = openMenu;
 }
-function topSub(title, backTo = "#/") {
-  $top.innerHTML = `<button class="icon-btn" id="t-back" aria-label="Quay lại">${I.back}</button><h1>${esc(title)}</h1>`;
+function topSub(title, backTo = "#/", actions = "") {
+  $top.innerHTML = `<button class="icon-btn" id="t-back" aria-label="Quay lại">${I.back}</button><h1>${esc(title)}</h1>${actions}`;
   document.getElementById("t-back").onclick = () => go(backTo);
 }
 const go = (hash) => { location.hash = hash; };
@@ -243,7 +253,9 @@ function trainStack(runs, showRoom = false) {
 
 /* ---------- Chi tiết phòng ---------- */
 function renderRoom(room) {
-  topSub(room.name);
+  topSub(room.name, "#/", `
+    <button class="icon-btn" id="rename-room" aria-label="Đổi tên phòng">${I.pencil}</button>
+    <button class="icon-btn danger" id="delete-room" aria-label="Xoá phòng">${I.trash}</button>`);
   $app.innerHTML = `
     <article class="room-card">
       <div class="screen ${room.occupied ? "on" : ""}">
@@ -265,17 +277,15 @@ function renderRoom(room) {
           ${e.battery != null ? `<div class="batt ${lowBattery(e) ? "low" : ""}">${battIcon(e.battery)} Pin ${e.battery}%${lowBattery(e) ? ", nên sạc sớm" : ""}</div>` : ""}
           <div class="meta">SN ${esc(e.sn)}, WiFi ${esc(e.wifi)}</div>
           ${!e.online && e.reason !== "battery" ? `<button class="btn-reconnect" data-id="${e.id}">Kết nối lại</button>` : ""}
+          <div class="dev-acts">
+            <button class="btn-text" data-ren="${e.id}">Đổi tên</button>
+            ${rooms.length > 1 ? `<button class="btn-text" data-mv="${e.id}">Chuyển phòng</button>` : ""}
+          </div>
         </div>
         <button class="del" data-id="${e.id}" aria-label="Xoá ${esc(e.name)}">${I.x}</button>
       </li>`).join("")}</ul>`
       : `<div class="empty-note">Phòng này chưa có thiết bị. Thêm thiết bị để bắt đầu theo dõi.</div>`}
     <button class="add" id="add-dev">${I.plus} Thêm thiết bị</button>
-
-    <h2 class="group-title">Cài đặt phòng</h2>
-    <div class="list settings">
-      <button class="set-row" id="rename-room">Đổi tên phòng ${I.chev}</button>
-      <button class="set-row danger" id="delete-room">Xoá phòng ${I.chev}</button>
-    </div>
 
     <div class="dock"><button class="solid" id="go-train">${room.training ? "Xem tiến độ train" : "Train"}</button></div>
   `;
@@ -302,6 +312,22 @@ function renderRoom(room) {
       if (dev) { dev.online = true; delete dev.reason; logEvent(room.id, `${dev.name} đã kết nối lại`); }
       if (location.hash === `#/room/${room.id}`) renderRoom(room);
     }, 1500);
+  });
+  $app.querySelectorAll("[data-ren]").forEach((b) => b.onclick = () => {
+    const dev = room.esps.find((e) => e.id === b.dataset.ren);
+    if (dev) ask("Đổi tên thiết bị", "Tên mới", (name) => {
+      logEvent(room.id, `Đổi tên thiết bị "${dev.name}" thành "${name}"`);
+      dev.name = name; renderRoom(room);
+    }, dev.name, "Lưu");
+  });
+  $app.querySelectorAll("[data-mv]").forEach((b) => b.onclick = () => {
+    const dev = room.esps.find((e) => e.id === b.dataset.mv);
+    if (dev) pickRoom(`Chuyển "${dev.name}" sang`, rooms.filter((r) => r !== room), (to) => {
+      room.esps = room.esps.filter((e) => e !== dev);
+      to.esps.push(dev);
+      logEvent(to.id, `${dev.name} được chuyển từ ${room.name} sang ${to.name}`);
+      renderRoom(room);
+    });
   });
   $app.querySelectorAll(".del").forEach((b) => b.onclick = () => {
     const dev = room.esps.find((e) => e.id === b.dataset.id);
@@ -721,6 +747,19 @@ function ask(title, placeholder, onOk, value = "", okText = "Thêm") {
   input.placeholder = placeholder; input.value = value;
   dlg.onclose = () => { if (dlg.returnValue === "ok" && input.value.trim()) onOk(input.value.trim()); };
   dlg.showModal(); input.select();
+}
+
+/* Hộp chọn phòng (dạng sheet), tạo bằng JS như confirmBox */
+function pickRoom(title, list, onPick) {
+  let d = document.getElementById("pick");
+  if (!d) {
+    d = document.createElement("dialog"); d.id = "pick"; d.className = "sheet";
+    document.body.append(d);
+  }
+  d.innerHTML = `<form method="dialog"><h2>${esc(title)}</h2>${list.map((r, i) => `<button value="${i}" class="menu-item"><span><b>${esc(r.name)}</b></span></button>`).join("")}<button value="cancel" class="ghost wide">Đóng</button></form>`;
+  d.returnValue = "";
+  d.onclose = () => { const r = list[+d.returnValue]; if (d.returnValue !== "cancel" && r) onPick(r); };
+  d.showModal();
 }
 
 /* Hộp xác nhận theo tông app (thay cho confirm() mặc định của trình duyệt).
