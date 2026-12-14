@@ -711,7 +711,10 @@ function renderTrain(room) {
   document.getElementById("start")?.addEventListener("click", () => { startTrain(room); renderTrain(room); });
   document.getElementById("stop-col")?.addEventListener("click", () => { stopCollect(room); renderTrain(room); });
   $app.querySelectorAll(".btn-col").forEach((b) => b.onclick = () => {
-    startCollect(room, STATES[b.dataset.i], MIN_SEC); renderTrain(room);
+    const st = STATES[b.dataset.i], go = () => { startCollect(room, st, MIN_SEC); renderTrain(room); };
+    // Đã thu rồi thì hỏi lại trước khi thu đè
+    if (samples[st]) confirmBox(`Thu lại "${st}"?`, "Dữ liệu đã thu trước đó sẽ bị thay bằng lần thu mới.", "Thu lại", go);
+    else go();
   });
 }
 
