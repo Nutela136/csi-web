@@ -695,7 +695,7 @@ function renderTrain(room) {
       <ul class="states">
         ${STATES.map((st, i) => `<li>
           <div><strong>${esc(st)}</strong>
-            <small>${samples[st] ? `Đã thu ${mmss(samples[st].sec)}, lúc ${esc(samples[st].at)}` : "Chưa thu"}</small></div>
+            <small class="${samples[st] ? "has-data" : ""}">${samples[st] ? `✓ Đã có dữ liệu, thu lúc ${esc(samples[st].at)}` : "Chưa thu"}</small></div>
           <button class="${samples[st] ? "ghost" : "solid"} btn-col" data-i="${i}" ${hasDevice ? "" : "disabled"}>${samples[st] ? "Thu lại" : "Thu dữ liệu"}</button>
         </li>`).join("")}
       </ul>

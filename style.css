@@ -410,3 +410,4 @@ main > *, .room-grid > * { min-width: 0; }
 .guide span { color: var(--muted); font-size: .9rem; }
 
 .solid.btn-stop { background: var(--presence); color: #1a0f00; } /* nút Dừng thu màu cam */
+.states small.has-data { color: var(--action); font-weight: 700; } /* trạng thái đã thu xong */
