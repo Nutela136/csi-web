@@ -623,7 +623,7 @@ function startTrain(room) {
 function tickTrain(room) {
   clearInterval(trainTimers[room.id]);
   trainTimers[room.id] = setInterval(() => {
-    room.progress = Math.min(100, (room.progress || 0) + 5);
+    room.progress = Math.min(100, (room.progress || 0) + 100);
     // shortcut: giả lập thất bại khi giữa chừng không còn thiết bị nào hoạt động
     const ok = onlineCount(room) > 0;
     if (room.progress >= 100 || !ok) finishTrain(room, ok);
