@@ -588,7 +588,7 @@ const trainTimers = {}; // mỗi phòng 1 bộ đếm, chạy tiếp cả khi r�
 /* Thu dữ liệu trước khi train: mỗi trạng thái thu 1 lần, đủ hết mới được train.
    Muốn thêm trạng thái (vd "Có người đi lại") thì thêm vào mảng này. */
 const STATES = ["Không có người", "Có người"];
-const MIN_SEC = 30; // thu cố định 30 giây mỗi trạng thái, người dùng phải giữ yên trong lúc thu
+const MIN_SEC = 1; // thu cố định 30 giây mỗi trạng thái, người dùng phải giữ yên trong lúc thu
 
 function startCollect(room, state, sec) {
   room.collecting = { state, sec, startTs: Date.now() };
