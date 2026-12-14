@@ -596,7 +596,7 @@ const trainTimers = {}; // mỗi phòng 1 bộ đếm, chạy tiếp cả khi r�
 /* Thu dữ liệu trước khi train: mỗi trạng thái thu 1 lần, đủ hết mới được train.
    Muốn thêm trạng thái (vd "Có người đi lại") thì thêm vào mảng này. */
 const STATES = ["Không có người", "Có người"];
-const MIN_SEC = 120; // người dùng phải giữ yên trạng thái ít nhất 2 phút
+const MIN_SEC = 30; // thu cố định 30 giây mỗi trạng thái, người dùng phải giữ yên trong lúc thu
 
 function startCollect(room, state, sec) {
   room.collecting = { state, sec, startTs: Date.now() };
@@ -677,9 +677,9 @@ function renderTrain(room) {
       <p class="big on">Đang thu: ${esc(col.state)}</p>
       <div class="guide" role="note">
         <strong>Giữ yên trạng thái "${esc(col.state)}" trong suốt thời gian thu</strong>
-        <span>Ít nhất 2 phút. ${col.state === STATES[0] ? "Mọi người ra khỏi phòng, đóng cửa lại." : "Ở trong phòng như bình thường, đừng ra ngoài."} Không di chuyển thiết bị.</span>
+        <span>Ít nhất 30 giây. ${col.state === STATES[0] ? "Mọi người ra khỏi phòng, đóng cửa lại." : "Ở trong phòng như bình thường, đừng ra ngoài."} Không di chuyển thiết bị.</span>
       </div>
-      <button class="ghost wide" id="stop-col">Dừng thu</button>
+      <button class="solid wide btn-stop" id="stop-col">Dừng thu</button>
     </section>`;
   } else {
     main = `${res ? `<section class="result ${res.ok ? "" : "fail"}">
@@ -691,12 +691,6 @@ function renderTrain(room) {
       <div class="collect-head">
         <h2 class="collect-title">Bước 1: Thu dữ liệu</h2>
         <span class="count">${done}/${STATES.length}</span>
-      </div>
-      <p class="step-sub">Chọn trạng thái của phòng rồi bấm Thu. Trong lúc thu phải giữ yên trạng thái đó ít nhất 2 phút.</p>
-      <div class="field">
-        <label for="col-sec">Thời gian thu mỗi trạng thái (giây)</label>
-        <input id="col-sec" type="number" inputmode="numeric" min="${MIN_SEC}" step="10" value="${room.collectSec || MIN_SEC}">
-        <span class="err" id="col-err" role="alert"></span>
       </div>
       <ul class="states">
         ${STATES.map((st, i) => `<li>
@@ -717,11 +711,7 @@ function renderTrain(room) {
   document.getElementById("start")?.addEventListener("click", () => { startTrain(room); renderTrain(room); });
   document.getElementById("stop-col")?.addEventListener("click", () => { stopCollect(room); renderTrain(room); });
   $app.querySelectorAll(".btn-col").forEach((b) => b.onclick = () => {
-    const input = document.getElementById("col-sec");
-    const sec = Math.round(Number(input.value));
-    if (!(sec >= MIN_SEC)) { input.value = MIN_SEC; input.focus(); document.getElementById("col-err").textContent = `Ít nhất ${MIN_SEC} giây (2 phút).`; return; }
-    room.collectSec = sec;
-    startCollect(room, STATES[b.dataset.i], sec); renderTrain(room);
+    startCollect(room, STATES[b.dataset.i], MIN_SEC); renderTrain(room);
   });
 }
 
