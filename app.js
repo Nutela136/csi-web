@@ -129,8 +129,9 @@ function topHome() {
   document.getElementById("t-bell").onclick = () => go("#/events");
   document.getElementById("t-plus").onclick = openMenu;
 }
-function topSub(title, backTo = "#/", actions = "") {
-  $top.innerHTML = `<button class="icon-btn" id="t-back" aria-label="Quay lại">${I.back}</button><h1>${esc(title)}</h1>${actions}`;
+function topSub(title, backTo = "#/", actions = "", editable = false) {
+  const t = editable ? `<button class="home-name" id="rename-room" aria-label="Đổi tên phòng">${esc(title)} ${I.pencil}</button>` : esc(title);
+  $top.innerHTML = `<button class="icon-btn" id="t-back" aria-label="Quay lại">${I.back}</button><h1>${t}</h1>${actions}`;
   document.getElementById("t-back").onclick = () => go(backTo);
 }
 const go = (hash) => { location.hash = hash; };
@@ -253,9 +254,7 @@ function trainStack(runs, showRoom = false) {
 
 /* ---------- Chi tiết phòng ---------- */
 function renderRoom(room) {
-  topSub(room.name, "#/", `
-    <button class="icon-btn" id="rename-room" aria-label="Đổi tên phòng">${I.pencil}</button>
-    <button class="icon-btn danger" id="delete-room" aria-label="Xoá phòng">${I.trash}</button>`);
+  topSub(room.name, "#/", `<button class="icon-btn danger" id="delete-room" aria-label="Xoá phòng">${I.trash}</button>`, true);
   $app.innerHTML = `
     <article class="room-card">
       <div class="screen ${room.occupied ? "on" : ""}">

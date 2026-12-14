@@ -408,3 +408,5 @@ main > *, .room-grid > * { min-width: 0; }
 .guide { display: grid; gap: 4px; margin: 6px 0 4px; padding: 12px 14px; border-radius: var(--r-md, 14px); background: rgba(255,138,31,.12); border: 1px solid rgba(255,138,31,.35); text-align: left; }
 .guide strong { color: var(--presence); }
 .guide span { color: var(--muted); font-size: .9rem; }
+
+.solid.btn-stop { background: var(--presence); color: #1a0f00; } /* nút Dừng thu màu cam */
